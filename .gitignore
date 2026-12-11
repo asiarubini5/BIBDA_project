@@ -1,0 +1,17 @@
+# Ambienti Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Segreti: chiavi API e stringa di connessione MongoDB
+.env
+
+# Dati locali (dataset, embedding .npy, export): troppo pesanti per Git
+data/*
+!data/.gitkeep
+
+# Jupyter / editor / sistema
+.ipynb_checkpoints/
+.vscode/
+.DS_Store

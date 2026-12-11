@@ -1,0 +1,12 @@
+# Librerie del progetto (si aggiungono man mano che servono)
+datasets
+pandas
+numpy
+matplotlib
+ipykernel
+python-dotenv
+# Passi successivi:
+# pymongo               # passo 3 - MongoDB
+# sentence-transformers # passo 5 - embedding e reranker
+# openai                # passo 6+ - chiamate LLM via OpenRouter
+# scipy                 # passo 9-10 - statistiche
