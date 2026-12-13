@@ -11,6 +11,9 @@ __pycache__/
 data/*
 !data/.gitkeep
 
+data/
+*.parquet
+
 # Jupyter / editor / sistema
 .ipynb_checkpoints/
 .vscode/
