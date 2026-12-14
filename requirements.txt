@@ -5,6 +5,7 @@ numpy
 matplotlib
 ipykernel
 python-dotenv
+pymongo[srv]
 # Passi successivi:
 # pymongo               # passo 3 - MongoDB
 # sentence-transformers # passo 5 - embedding e reranker
