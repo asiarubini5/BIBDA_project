@@ -11,3 +11,4 @@ pymongo[srv]
 # sentence-transformers # passo 5 - embedding e reranker
 # openai                # passo 6+ - chiamate LLM via OpenRouter
 # scipy                 # passo 9-10 - statistiche
+tqdm
