@@ -12,3 +12,4 @@ pymongo[srv]
 # openai                # passo 6+ - chiamate LLM via OpenRouter
 # scipy                 # passo 9-10 - statistiche
 tqdm
+transformers          # tokenizer per contare i token dei chunk (data_chunking)
