@@ -8,8 +8,10 @@ python-dotenv
 pymongo[srv]
 # Passi successivi:
 # pymongo               # passo 3 - MongoDB
-# sentence-transformers # passo 5 - embedding e reranker
-# openai                # passo 6+ - chiamate LLM via OpenRouter
 # scipy                 # passo 9-10 - statistiche
 tqdm
 transformers          # tokenizer per contare i token dei chunk (data_chunking)
+openai                # chiamate LLM via OpenRouter
+sentence-transformers # embedding e reranker (data_embedding)
+torch
+pyarrow
