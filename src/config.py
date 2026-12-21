@@ -22,9 +22,20 @@ DB_NAME = "domainrag"
 # Chunking (data_chunking.ipynb): parole, non token (160 parole ≈ 200 token, 320 ≈ 400)
 CHUNKING = {"fixed_160_40": (160, 40), "fixed_320_80": (320, 80)}
 
-# Da definire nei passi successivi
-# EMBEDDING_MODEL = ...
-# TOP_K = ...
+# Retrieval (retrieval_evaluation.ipynb): parametri degli esperimenti
+K_VALUTAZIONE = (1, 3, 5, 10)   # k per Recall@k (MRR calcolato sui primi 10)
+SOGLIA_SOVRAPPOSIZIONE = 0.5    # chunk rilevante se contiene almeno metà dell'evidence (regola morbida)
+N_CANDIDATI = 100               # chunk tenuti per domanda (MRR, reranker, filtro per topic)
+RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"  # prova D: riordina i primi N_CANDIDATI_RERANK
+N_CANDIDATI_RERANK = 30
+N_TOPIC_PROVA = (3, 6, 10)      # numeri di topic provati nell'esperimento sull'organizzazione del DB
+N_CONTROLLO_MANUALE = 30        # domande controllate a mano (metà trovate, metà perse)
+
+# Configurazione finale scelta con retrieval_evaluation.ipynb (prova D = B + reranker)
+CHUNKING_FINALE = "fixed_160_40"   # 160 parole, overlap 40: migliore a parità di parole passate all'LLM
+EMBEDDING_MODEL = "bge-small"      # chiave di MODELLI in src/retrieval.py (BAAI/bge-small-en-v1.5)
+USA_RERANKER = True                # riordina i primi N_CANDIDATI_RERANK con RERANKER
+TOP_K = 5                          # chunk passati all'LLM per domanda
 
 # LLM via OpenRouter: tre modelli di famiglie diverse, scelti dopo la mini-prova
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
