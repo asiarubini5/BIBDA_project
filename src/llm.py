@@ -66,7 +66,7 @@ def _get_client():
     return _client
 
 
-def _chiave_cache(modello, messaggi, temperature, max_tokens, json_mode, reasoning=None):
+def _chiave_cache(modello, messaggi, temperature, max_tokens, json_mode, reasoning=None, provider=None):
     """Codice univoco della richiesta: richieste identiche → stesso codice → stessa risposta in cache."""
     richiesta = {
         "modello": modello,
@@ -77,6 +77,8 @@ def _chiave_cache(modello, messaggi, temperature, max_tokens, json_mode, reasoni
     }
     if reasoning is not None:  # aggiunto solo se usato: le chiavi già in cache restano valide
         richiesta["reasoning"] = reasoning
+    if provider is not None:   # idem: le chiamate fatte senza provider fisso restano in cache
+        richiesta["provider"] = provider
     testo = json.dumps(richiesta, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(testo.encode("utf-8")).hexdigest()
 
@@ -90,6 +92,7 @@ def chiedi(
     max_tokens=MAX_TOKENS,
     json_mode=False,
     reasoning=None,
+    provider=None,
     usa_cache=True,
     max_tentativi=3,
 ):
@@ -105,6 +108,8 @@ def chiedi(
     reasoning  : impostazioni di "ragionamento" di OpenRouter, es. {"enabled": False} per
                  spegnerlo. I modelli che ragionano spendono token nascosti (pagati come output)
                  che possono esaurire max_tokens e lasciare la risposta vuota.
+    provider   : instradamento di OpenRouter, es. {"order": ["deepinfra/fp8"], "allow_fallbacks": False}
+                 per usare sempre lo stesso fornitore (stessi pesi e stessa quantizzazione: riproducibilità)
     usa_cache  : False solo per casi particolari (la risposta viene comunque salvata)
     """
     if not modello:
@@ -113,7 +118,7 @@ def chiedi(
         messaggi = [{"role": "user", "content": messaggi}]
 
     cache = get_db()[COLLEZIONE_CACHE]
-    chiave = _chiave_cache(modello, messaggi, temperature, max_tokens, json_mode, reasoning)
+    chiave = _chiave_cache(modello, messaggi, temperature, max_tokens, json_mode, reasoning, provider)
 
     # 1. Cache: se la richiesta è già stata fatta, nessuna chiamata e nessun costo
     if usa_cache:
@@ -133,6 +138,8 @@ def chiedi(
         parametri["response_format"] = {"type": "json_object"}
     if reasoning is not None:
         parametri["extra_body"]["reasoning"] = reasoning
+    if provider is not None:
+        parametri["extra_body"]["provider"] = provider
 
     client = _get_client()
     for tentativo in range(1, max_tentativi + 1):
@@ -175,7 +182,7 @@ def chiedi(
             "provider": extra.get("provider"),         # chi ha fatto girare il modello
             "messaggi": messaggi,
             "parametri": {"temperature": temperature, "max_tokens": max_tokens,
-                          "json_mode": json_mode, "reasoning": reasoning},
+                          "json_mode": json_mode, "reasoning": reasoning, "provider": provider},
             "risposta": testo,
             "finish_reason": finish_reason,
             "token_input": usage.get("prompt_tokens"),

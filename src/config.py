@@ -34,6 +34,7 @@ N_CONTROLLO_MANUALE = 30        # domande controllate a mano (metà trovate, met
 # Configurazione finale scelta con retrieval_evaluation.ipynb (prova D = B + reranker)
 CHUNKING_FINALE = "fixed_160_40"   # 160 parole, overlap 40: migliore a parità di parole passate all'LLM
 EMBEDDING_MODEL = "bge-small"      # chiave di MODELLI in src/retrieval.py (BAAI/bge-small-en-v1.5)
+EMBEDDING_MAX_SEQ = 512            # max_seq_length usato per i chunk (vedi emb_*_metadata.json): uguale per le domande
 USA_RERANKER = True                # riordina i primi N_CANDIDATI_RERANK con RERANKER
 TOP_K = 5                          # chunk passati all'LLM per domanda
 
@@ -41,7 +42,10 @@ TOP_K = 5                          # chunk passati all'LLM per domanda
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 MODELLO_DOMANDE = "qwen/qwen3.7-plus"  # genera le domande: scelto con la mini-prova del 18/12
 # (ragionamento da spegnere: reasoning={"enabled": False}, vedi questions_generation.ipynb)
-MODELLO_RISPOSTE = None  # risponde con i 3 approcci (passo 8)
+MODELLO_RISPOSTE = "meta-llama/llama-4-scout"  # risponde con i 3 approcci (passo 8): famiglia diversa da
+# domande (Qwen) e giudice; piccolo ed economico, così il contributo del retrieval si vede (da confermare col pilota)
+PROVIDER_RISPOSTE = {"order": ["deepinfra/fp8"], "allow_fallbacks": False}  # unico fornitore su OpenRouter (22/12):
+# fissarlo garantisce stessi pesi e stessa quantizzazione (fp8) in tutte le chiamate
 MODELLO_GIUDICE = None   # valuta le risposte (passo 9)
 TEMPERATURE = 0
 MAX_TOKENS = 500
@@ -55,3 +59,13 @@ MAX_PAROLE_EVIDENCE = 40     # evidence corta: sta sempre intera in un chunk 160
 N_PAPER_SINTESI = 25         # paper interi per le domande di sintesi (diversi da quelli dei passaggi)
 PAROLE_PAPER_SINTESI = (2000, 10000)  # lunghezza ammessa per i paper di sintesi (in parole)
 N_PAPER_SENZA_RISPOSTA = 25  # paper per le domande senza risposta (~10-12 tenute: circa metà vengono segnalate)
+
+# Mini-confronto sulla fusion (fusion_pilot.ipynb): domande estratte per tipo, con seed fisso
+SEED_PILOTA = 2212
+N_PILOTA = {"passage": 14, "paper": 8, "unanswerable": 8}   # 30 domande
+
+# Scelte di fusion (fusion_pilot.ipynb, prompt versione 2, 22/12)
+FUSION_ORDINE = "decrescente"  # query-based: chunk dal più rilevante al meno rilevante (QF_dec); l'ordine
+#                                inverso non ha dato differenze misurabili su 30 domande
+FUSION_UNIONE = "tutte"        # answer-level: l'unione riceve tutte le k risposte parziali, anche i "non c'è"
+#                                (AF_tutte: 1 astensione sbagliata invece di 2, più prudente sulle trappole)

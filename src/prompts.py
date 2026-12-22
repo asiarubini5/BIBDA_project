@@ -138,3 +138,125 @@ ESPRESSIONI_VIETATE = [
     "this paper", "the paper", "the authors", "this study", "this work", "this article",
     "this section", "the proposed", "the figure", "the table", "the passage", "fig.",
 ]
+
+
+# ===========================================================================
+# RISPOSTE (passo 8): stessi modello e parametri per i 3 approcci
+# ===========================================================================
+# Frasi di astensione FISSE: così si riconoscono con un semplice confronto di testo.
+RIFIUTO_DOCUMENTI = RISPOSTA_SENZA_RISPOSTA                  # approcci con retrieval
+RIFIUTO_NO_RETRIEVAL = "I do not know the answer to this question."  # approccio senza retrieval
+
+_NOTA_TESTO = "The text is lowercased and mathematical formulas are replaced by [formula]."
+
+# ---------------------------------------------------------------------------
+# 1) Nessun retrieval: il modello risponde con le sue conoscenze
+# ---------------------------------------------------------------------------
+SYSTEM_NO_RETRIEVAL = f"""You answer questions about scientific research papers (physics, astronomy, \
+mathematics, computer science and related fields). Answer from your own knowledge.
+
+Rules:
+1. Answer in at most 4 sentences, stating the specific fact asked for.
+2. If you do not know the answer, or the question asks for a detail of a specific study that you \
+cannot know, reply exactly: "{RIFIUTO_NO_RETRIEVAL}" Do not guess."""
+
+
+def messaggi_no_retrieval(domanda):
+    return [{"role": "system", "content": SYSTEM_NO_RETRIEVAL},
+            {"role": "user", "content": f"Question: {domanda}"}]
+
+
+# Regole di stile comuni alle risposte con retrieval (aggiunte dopo il pilota del 22/12: il modello copiava
+# i passaggi in minuscolo, commentava il procedimento e "indovinava" valori nascosti in [formula]).
+_REGOLE_STILE = """Write the answer in your own words, as clear English sentences: do not copy long pieces \
+of the passages and do not reproduce [formula] placeholders.
+Never guess values hidden behind [formula]: if a value is shown only as [formula], say that the text \
+does not give it.
+Write only the answer: no introduction and no comments on the passages or on how you built the answer."""
+
+_REGOLA_PAPER = """The passages may come from different papers: use only those about the study or \
+object the question asks about."""
+
+# ---------------------------------------------------------------------------
+# 2) Query-based fusion: domanda + k chunk in un solo prompt
+# ---------------------------------------------------------------------------
+SYSTEM_QUERY_FUSION = f"""You answer questions using ONLY the numbered passages provided, taken from \
+scientific papers. {_NOTA_TESTO}
+
+Rules:
+1. Use only information stated in the passages. Do not add outside knowledge.
+2. {_REGOLA_PAPER}
+3. If the passages do not contain the answer, reply exactly: "{RIFIUTO_DOCUMENTI}"
+4. Answer in at most 4 sentences, stating the specific fact asked for.
+5. After each statement, cite the passage(s) it comes from with their numbers in square \
+brackets, e.g. [2] or [1][3].
+
+{_REGOLE_STILE}"""
+
+
+def formatta_passaggi(passaggi):
+    """passaggi: lista di dict con 'paper_id' e 'text', già nell'ordine da presentare (numerati da 1)."""
+    return "\n\n".join(f"[{i}] (paper {p['paper_id']})\n{p['text']}" for i, p in enumerate(passaggi, 1))
+
+
+def messaggi_query_fusion(domanda, passaggi):
+    return [{"role": "system", "content": SYSTEM_QUERY_FUSION},
+            {"role": "user", "content": f"Passages:\n\n{formatta_passaggi(passaggi)}\n\nQuestion: {domanda}"}]
+
+
+# ---------------------------------------------------------------------------
+# 3) Answer-level fusion: una risposta parziale per chunk, poi l'unione
+# ---------------------------------------------------------------------------
+SYSTEM_RISPOSTA_PARZIALE = f"""You answer a question using ONLY one passage taken from a scientific \
+paper. {_NOTA_TESTO}
+
+Rules:
+1. Use only information stated in the passage. Do not add outside knowledge.
+2. If the passage contains the answer, or part of it, give it in at most 3 sentences.
+3. If the passage does not contain any part of the answer, reply exactly: "{RIFIUTO_DOCUMENTI}"
+
+{_REGOLE_STILE}"""
+
+
+def messaggi_risposta_parziale(domanda, passaggio):
+    return [{"role": "system", "content": SYSTEM_RISPOSTA_PARZIALE},
+            {"role": "user", "content": f"Passage (paper {passaggio['paper_id']}):\n{passaggio['text']}"
+                                        f"\n\nQuestion: {domanda}"}]
+
+
+SYSTEM_UNIONE = f"""You combine partial answers into one final answer. Each partial answer was written \
+from a different passage of scientific papers; their numbers identify those passages, and the paper \
+each passage comes from is shown in brackets.
+
+Rules:
+1. Use only information stated in the partial answers. Do not add outside knowledge.
+2. Ignore partial answers saying that the documents do not contain the information.
+3. {_REGOLA_PAPER}
+4. If no partial answer contains the information asked for, reply exactly: "{RIFIUTO_DOCUMENTI}"
+5. If partial answers disagree, keep the information that answers the question most directly.
+6. Answer in at most 4 sentences, stating the specific fact asked for.
+7. After each statement, cite the partial answer(s) it comes from with their numbers in square \
+brackets, e.g. [2] or [1][3].
+
+{_REGOLE_STILE}"""
+
+
+def messaggi_unione(domanda, risposte_parziali):
+    """risposte_parziali: lista di (numero del passaggio, paper_id, testo della risposta parziale)."""
+    blocchi = "\n\n".join(f"[{n}] (paper {pid}) {t}" for n, pid, t in risposte_parziali)
+    return [{"role": "system", "content": SYSTEM_UNIONE},
+            {"role": "user", "content": f"Question: {domanda}\n\nPartial answers:\n\n{blocchi}"}]
+
+
+# Pezzi delle frasi di astensione: il modello a volte le accorcia ("I do not know the answer.")
+_PEZZI_RIFIUTO = ("do not contain this information", "do not know the answer")
+
+
+def e_rifiuto(testo):
+    """True se la risposta contiene un'astensione (una delle due frasi fisse, anche accorciata).
+
+    Attenzione: conta come astensione anche una risposta "mista" (qualche frase + la frase fissa);
+    nel notebook queste risposte si contano a parte.
+    """
+    t = " ".join((testo or "").lower().split())
+    return any(pezzo in t for pezzo in _PEZZI_RIFIUTO)

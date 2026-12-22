@@ -106,3 +106,39 @@ def rango_paper(top, chunks, paper_id):
     """Rango (da 1) del primo chunk del paper giusto nella lista `top` (np.inf se assente)."""
     pos = np.flatnonzero(chunks.paper_id.to_numpy()[top] == paper_id)
     return pos[0] + 1 if len(pos) else np.inf
+
+
+# ---------------------------------------------------------------------------
+# Retrieval finale (configurazione D: bge-small 160/40 + reranker), letto da Atlas
+# Usato dal mini-confronto sulla fusion e dalla generazione delle risposte (passo 8).
+# ---------------------------------------------------------------------------
+def carica_indice_atlas(db):
+    """Chunk (senza embedding) e matrice degli embedding letti da Atlas, nello stesso ordine (per chunk_id).
+
+    Restituisce (chunks, E, info): info contiene modello e revisione dei pesi usati per i chunk,
+    da usare anche per le domande.
+    """
+    documenti = list(db.chunks.find({}, {"_id": 0}).sort("chunk_id", 1))
+    E = np.array([d.pop("embedding") for d in documenti], dtype=np.float32)
+    chunks = pd.DataFrame(documenti)
+    info = {"embedding_model": chunks.embedding_model.iat[0], "embedding_revision": chunks.embedding_revision.iat[0]}
+    assert chunks.embedding_model.nunique() == 1 and chunks.embedding_revision.nunique() == 1
+    return chunks.drop(columns=["embedding_model", "embedding_revision"]), E, info
+
+
+def recupera(domande, E, chunks, m, ce, k=5, n_candidati=30, prefisso=BGE_QUERY_PREFIX):
+    """Top-k chunk per ogni domanda: bge (prefisso solo sulle domande) → primi n_candidati → reranker.
+
+    m: modello di embedding (stessa revisione dei chunk); ce: CrossEncoder del reranker.
+    Restituisce una lista (una voce per domanda) di dict con indici dei chunk, punteggio coseno
+    e punteggio del reranker, in ordine di rilevanza (dal più rilevante).
+    """
+    Q = embedding_testi(m, list(domande), prefisso)
+    idx, coseni = cerca(E, Q, n=n_candidati)
+    risultati = []
+    for i, domanda in enumerate(domande):
+        s = ce.predict([(domanda, chunks.text.iat[j]) for j in idx[i]], batch_size=32, show_progress_bar=False)
+        ordine = np.argsort(-s)[:k]
+        risultati.append({"idx": idx[i][ordine].tolist(), "coseno": coseni[i][ordine].tolist(),
+                          "reranker": s[ordine].tolist()})
+    return risultati
