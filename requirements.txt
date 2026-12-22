@@ -7,7 +7,6 @@ ipykernel
 python-dotenv
 pymongo[srv]
 # Passi successivi:
-# pymongo               # passo 3 - MongoDB
 # scipy                 # passo 9-10 - statistiche
 tqdm
 transformers          # tokenizer per contare i token dei chunk (data_chunking)
@@ -15,3 +14,5 @@ openai                # chiamate LLM via OpenRouter
 sentence-transformers # embedding e reranker (data_embedding)
 torch
 pyarrow
+scikit-learn          # topic con KMeans e TF-IDF (retrieval_evaluation)
+threadpoolctl         # limita i thread di KMeans (evita il crash con torch su Mac)
