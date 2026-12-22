@@ -94,7 +94,7 @@ def chiedi(
     reasoning=None,
     provider=None,
     usa_cache=True,
-    max_tentativi=3,
+    max_tentativi=6,         # con attese 2, 4, 8, 16, 32 s: regge i limiti temporanei del provider
 ):
     """Manda una richiesta all'LLM e restituisce il testo della risposta.
 
@@ -194,6 +194,20 @@ def chiedi(
         upsert=True,
     )
     return testo
+
+
+def in_cache(lista_messaggi, modello, *, temperature=TEMPERATURE, max_tokens=MAX_TOKENS, json_mode=False,
+             reasoning=None, provider=None):
+    """Per ogni richiesta della lista (stessi argomenti di chiedi): la risposta già in cache, oppure None.
+
+    Non chiama l'LLM e fa una sola interrogazione ad Atlas: serve a contare in anticipo le chiamate
+    nuove (quelle che costano).
+    """
+    chiavi = [_chiave_cache(modello, [{"role": "user", "content": m}] if isinstance(m, str) else m,
+                            temperature, max_tokens, json_mode, reasoning, provider) for m in lista_messaggi]
+    trovate = {d["_id"]: d["risposta"]
+               for d in get_db()[COLLEZIONE_CACHE].find({"_id": {"$in": chiavi}}, {"risposta": 1})}
+    return [trovate.get(c) for c in chiavi]
 
 
 def estrai_json(testo):
