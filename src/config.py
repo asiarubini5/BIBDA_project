@@ -46,7 +46,12 @@ MODELLO_RISPOSTE = "meta-llama/llama-4-scout"  # risponde con i 3 approcci (pass
 # domande (Qwen) e giudice; piccolo ed economico, così il contributo del retrieval si vede (da confermare col pilota)
 PROVIDER_RISPOSTE = {"order": ["deepinfra/fp8"], "allow_fallbacks": False}  # unico fornitore su OpenRouter (22/12):
 # fissarlo garantisce stessi pesi e stessa quantizzazione (fp8) in tutte le chiamate
-MODELLO_GIUDICE = None   # valuta le risposte (passo 9)
+#### MODELLO_GIUDICE = None   # valuta le risposte (passo 9)
+MODELLO_GIUDICE = "deepseek/deepseek-v4.1-flash-1214"  # valuta le risposte (passo 9, scelto con judge_evaluation.ipynb)
+PROVIDER_GIUDICE = {"order": ["pareto-inference/fp8"], "allow_fallbacks": False}
+MAX_TOKENS_GIUDICE = 1000  # coerente con B2: garantisce il riutilizzo della cache su Atlas
+GIUDICE_JSON_MODE = True
+GIUDICE_REASONING = {"enabled": False}
 TEMPERATURE = 0
 MAX_TOKENS = 500
 
